@@ -1,0 +1,173 @@
+WHOLESALER BUSINESS PERFORMANCE & FINANCIAL ANALYSIS
+DAX MEASURES REFERENCE
+
+
+IMPORTANT MODEL ASSUMPTIONS
+- Table names are: Sales, Purchases, Products, Customers, Suppliers, Expenses, Calendar, Measure2 and Measures (2).
+- Calendar[Date] should have one-to-many relationships to Sales[Date], Purchases[Date], and Expenses[Date].
+- Products[Product_ID] should relate one-to-many to Sales[Product_ID] and Purchases[Product_ID].
+- Customers[Customer_ID] should relate one-to-many to Sales[Customer_ID].
+- Suppliers[Supplier_ID] should relate one-to-many to Purchases[Supplier_ID].
+- These measures assume those relationships exist and are active where needed.
+- Estimated profit uses Products[Purchase_Price] as a current-price proxy, not historical invoice-level cost.
+
+1. CALENDAR TABLE
+-----------------
+Calendar =
+ADDCOLUMNS(
+    CALENDAR(DATE(2025, 1, 1), DATE(2025, 12, 31)),
+    "Year", YEAR([Date]),
+    "Month Number", MONTH([Date]),
+    "Month", FORMAT([Date], "MMM"),
+    "Year-Month", FORMAT([Date], "YYYY-MM"),
+    "Quarter", "Q" & FORMAT([Date], "Q")
+)
+
+Sorted Calendar table by Calendar[Month Number].
+
+2. SALES MEASURES
+-----------------
+Total sales = SUM(Sales[Total_Amount])
+Total Units Sold = SUM(Sales[Quantity])
+Sales Transactions = DISTINCTCOUNT(Sales[Sale_ID])
+Average Sales Value = DIVIDE([Total sales], [Sales Transactions], 0)
+
+
+3. PURCHASE MEASURES
+--------------------
+Total Purchases = SUM(Purchases[Total_Amount])
+Total Quantity Purchased = SUM(Purchases[Quantity])
+Purchase Transactions = DISTINCTCOUNT(Purchases[Purchase_ID])
+
+4. PROFITABILITY MEASURES
+-------------------------
+Estimated COGS = [Total Sales] - [Estimated Gross Profit]
+Estimated Gross Profit = SUMX(Sales, Sales[Total_Amount] - Sales[Quantity] * RELATED(Products[Purchase_Price]))
+Gross Profit Margin % = DIVIDE([Estimated Gross Profit], [Total Sales], 0)
+Total Expenses = SUM(Expenses[Amount])
+Estimated Net Profit = [Estimated Gross Profit] - [Total Expenses]
+Net Profit Margin % = DIVIDE([Estimated Net Profit], [Total Sales], 0)
+
+5. INVENTORY MEASURES
+---------------------
+Inventory Value =
+SUMX(
+    Products,
+    Products[Current_Stock] * Products[Purchase_Price]
+)
+
+Inventory Cost Value =
+SUMX(
+    Products,
+    Products[Current_Stock] * Products[Purchase_Price]
+)
+
+Inventory Selling Value =
+SUMX(
+    Products,
+    Products[Current_Stock] * Products[Selling_Price]
+)
+
+Potential Inventory Margin =
+[Inventory Selling Value] - [Inventory Cost Value]
+
+Potential Inventory Margin % =
+DIVIDE([Potential Inventory Margin], [Inventory Selling Value], 0)
+
+Inventory Return % =
+DIVIDE([Potential Inventory Margin], [Inventory Cost Value], 0)
+
+Total Stock Units =
+SUM(Products[Current_Stock])
+
+Low Stock Products =
+COUNTROWS(
+    FILTER(
+        Products,
+        Products[Current_Stock] <= Products[Minimum_Stock]
+    )
+)
+
+Inventory Turnover Proxy =
+DIVIDE([Estimated COGS], [Inventory Cost Value], 0)
+
+6. PAYMENT-STATUS MEASURES
+--------------------------
+Pending Sales Value =
+CALCULATE(
+    [Total Sales],
+    Sales[Payment_Status] = "Pending"
+)
+
+Partial Payment Sales Value =
+CALCULATE(
+    [Total Sales],
+    Sales[Payment_Status] = "Partial"
+)
+
+Paid Sales Value =
+CALCULATE(
+    [Total Sales],
+    Sales[Payment_Status] = "Paid"
+)
+
+Partial Sales Value =
+CALCULATE(
+    [Total Sales],
+    Sales[Payment_Status] = "Partial"
+)
+
+Pending Purchase Value =
+CALCULATE(
+    [Total Purchases],
+    Purchases[Payment_Status] = "Pending"
+)
+
+Partial Purchase Value =
+CALCULATE(
+    [Total Purchases],
+    Purchases[Payment_Status] = "Partial"
+)
+
+Paid Purchase Value =
+CALCULATE(
+    [Total Purchases],
+    Purchases[Payment_Status] = "Paid"
+)
+
+7. EXPENSE MEASURES
+-------------------
+Average Expense = AVERAGE(Expenses[Amount])
+Expense Transactions = COUNTROWS(Expenses)
+Expense to Sales % = DIVIDE([Total Expenses], [Total Sales], 0)
+Expense per Sale = DIVIDE([Total Expenses], [Sales Transactions], 0)
+Expense Ratio % = DIVIDE([Total Expenses], [Total Sales], 0)
+Expense Contribution % = DIVIDE([Total Expenses], CALCULATE([Total Expenses], ALL(Expenses[Expense_Category])), 0)
+
+8. FINANCIAL RATIO MEASURES
+---------------------------
+COGS Ratio % =
+DIVIDE([Estimated COGS], [Total Sales], 0)
+
+Purchase to Sales % =
+DIVIDE([Total Purchases], [Total Sales], 0)
+
+9. WORKING CAPITAL / PROXY MEASURES
+-----------------------------------
+Working Capital Proxy =
+[Inventory Cost Value] +
+[Pending Sales Value] -
+[Pending Purchase Value]
+
+This is an illustrative working capital proxy, not actual working capital. Our dataset lacks verified receivables, payables, cash balances and actual payment amounts.
+
+
+FINANCIAL INTERPRETATION & LIMITATIONS
+======================================
+1. Estimated Gross Profit is calculated using the current Products[Purchase_Price] as the unit cost for each sales row. The dataset does not store the actual historical purchase cost per sale. Therefore, this is an estimate, not audited gross profit.
+2. Estimated Net Profit subtracts the available operating expense records from estimated gross profit. It does not include tax, interest, depreciation, or other unprovided items.
+3. Inventory value is a point-in-time snapshot based on Current_Stock and current Purchase_Price.
+4. Inventory turnover proxy uses annual estimated COGS divided by the current inventory snapshot. It is not a conventional average-inventory turnover calculation.
+5. Payment status values represent the full transaction value of rows marked Paid, Partial, or Pending. They do not represent cash received, amounts paid, or actual outstanding balances.
+6. Working Capital Proxy is not actual working capital because verified cash, receivables, and payables balances are not available.
+7. The source dataset is synthetic and intended for portfolio demonstration, not real financial reporting.
